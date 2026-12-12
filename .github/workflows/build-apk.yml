@@ -20,7 +20,7 @@ permissions:
 
 jobs:
   build:
-    name: Build debug APK
+    name: Build APK
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
@@ -54,14 +54,18 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x android/gradlew
 
-      - name: Build debug APK
+      # Release build: the JS bundle is packed INSIDE the APK, so the app runs
+      # standalone (a debug build expects a Metro dev server on a laptop).
+      # Expo's template signs release builds with the bundled debug keystore,
+      # so the APK installs directly. arm64-v8a covers modern Android phones.
+      - name: Build release APK
         working-directory: android
-        run: ./gradlew assembleDebug --no-daemon --stacktrace
+        run: ./gradlew assembleRelease --no-daemon --stacktrace -PreactNativeArchitectures=arm64-v8a
 
       - name: Locate APK
         id: find_apk
         run: |
-          APK_PATH=$(find android/app/build/outputs/apk/debug -name "*.apk" | head -n1)
+          APK_PATH=$(find android/app/build/outputs/apk/release -name "*.apk" | head -n1)
           echo "apk_path=$APK_PATH" >> "$GITHUB_OUTPUT"
           echo "APK at: $APK_PATH"
           ls -la "$APK_PATH"
@@ -69,7 +73,7 @@ jobs:
       - name: Upload APK as workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ColorMatch-debug-apk
+          name: ColorMatch-apk
           path: ${{ steps.find_apk.outputs.apk_path }}
           retention-days: 30
 
@@ -81,7 +85,7 @@ jobs:
           name: Latest APK build
           body: |
             Automated build from commit ${{ github.sha }}.
-            Download **ColorMatch-debug.apk** below, transfer to your phone,
+            Download **the APK** below, transfer to your phone,
             and install (you may need to allow installs from unknown sources).
           files: ${{ steps.find_apk.outputs.apk_path }}
           prerelease: true
