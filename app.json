@@ -1,0 +1,38 @@
+{
+  "expo": {
+    "name": "ColorMatch",
+    "slug": "colormatch",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "splash": {
+      "backgroundColor": "#0E1116",
+      "resizeMode": "contain"
+    },
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.yourname.colormatch",
+      "infoPlist": {
+        "NSCameraUsageDescription": "ColorMatch needs camera access to scan clothing colors."
+      }
+    },
+    "android": {
+      "package": "com.yourname.colormatch",
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.FLASHLIGHT"
+      ]
+    },
+    "plugins": [
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "ColorMatch needs camera access to scan clothing colors.",
+          "recordAudioAndroid": false,
+          "microphonePermission": false
+        }
+      ]
+    ]
+  }
+}

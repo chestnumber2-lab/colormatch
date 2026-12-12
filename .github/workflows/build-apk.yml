@@ -1,0 +1,87 @@
+name: Build Android APK
+
+# Builds a debug APK and uploads it as a workflow artifact + GitHub Release
+# on every push to main (or manual trigger from the Actions tab).
+#
+# No Expo account needed. Uses `npx expo prebuild` to generate the native
+# android/ project, then Gradle to assemble the APK.
+#
+# After the first successful run:
+#  - Download the APK from the "Artifacts" section of the run, OR
+#  - Grab it from the Releases page (one is cut automatically per push to main)
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch: {}   # manual run button in Actions tab
+
+permissions:
+  contents: write   # needed to publish the APK to a GitHub Release
+
+jobs:
+  build:
+    name: Build debug APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Set up Java (needed by Gradle)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install dependencies
+        run: npm ci --legacy-peer-deps
+
+      - name: Generate native Android project (expo prebuild)
+        run: npx expo prebuild --platform android --non-interactive --clean
+
+      - name: Make gradlew executable
+        run: chmod +x android/gradlew
+
+      - name: Build debug APK
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: Locate APK
+        id: find_apk
+        run: |
+          APK_PATH=$(find android/app/build/outputs/apk/debug -name "*.apk" | head -n1)
+          echo "apk_path=$APK_PATH" >> "$GITHUB_OUTPUT"
+          echo "APK at: $APK_PATH"
+          ls -la "$APK_PATH"
+
+      - name: Upload APK as workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ColorMatch-debug-apk
+          path: ${{ steps.find_apk.outputs.apk_path }}
+          retention-days: 30
+
+      - name: Create / update rolling release
+        if: github.event_name == 'push'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: Latest APK build
+          body: |
+            Automated build from commit ${{ github.sha }}.
+            Download **ColorMatch-debug.apk** below, transfer to your phone,
+            and install (you may need to allow installs from unknown sources).
+          files: ${{ steps.find_apk.outputs.apk_path }}
+          prerelease: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
