@@ -15,6 +15,10 @@ on:
     branches: [main, master]
   workflow_dispatch: {}   # manual run button in Actions tab
 
+concurrency:
+  group: build-apk
+  cancel-in-progress: true
+
 permissions:
   contents: write   # needed to publish the APK to a GitHub Release
 
@@ -76,6 +80,12 @@ jobs:
           name: ColorMatch-apk
           path: ${{ steps.find_apk.outputs.apk_path }}
           retention-days: 30
+
+      - name: Remove stale APKs from the rolling release
+        if: github.event_name == 'push'
+        run: gh release delete-asset latest app-debug.apk -y -R "$GITHUB_REPOSITORY" || true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Create / update rolling release
         if: github.event_name == 'push'
